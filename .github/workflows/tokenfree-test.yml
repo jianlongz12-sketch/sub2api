@@ -1,0 +1,45 @@
+name: Publish test image
+
+on:
+  push:
+    branches: [deploy/test-tokenfree]
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: sub2api-test-image
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'jianlongz12-sketch/sub2api'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      IMAGE: ghcr.io/jianlongz12-sketch/sub2api-test
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build and check the Linux image
+        run: |
+          set -euo pipefail
+          docker build --platform linux/amd64 \
+            --build-arg "COMMIT=$GITHUB_SHA" \
+            --build-arg "GOPROXY=https://proxy.golang.org,direct" \
+            --build-arg "GOSUMDB=sum.golang.org" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --tag "$IMAGE:$GITHUB_SHA" .
+          docker run --rm --network none "$IMAGE:$GITHUB_SHA" -version 2>&1 | grep -F "$GITHUB_SHA"
+      - name: Publish the tested image to GHCR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
