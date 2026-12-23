@@ -32,6 +32,10 @@ func newAdminServiceAuthIdentityBindingTestClient(t *testing.T) *dbent.Client {
 	drv := entsql.OpenDB(dialect.SQLite, db)
 	client := enttest.NewClient(t, enttest.WithOptions(dbent.Driver(drv)))
 	t.Cleanup(func() { _ = client.Close() })
+	// Reserve the bootstrap account so ordinary binding fixtures use editable IDs.
+	_, err = client.User.Create().SetEmail("bootstrap@example.com").
+		SetPasswordHash("hash").SetRole(RoleAdmin).SetStatus(StatusActive).Save(context.Background())
+	require.NoError(t, err)
 	return client
 }
 

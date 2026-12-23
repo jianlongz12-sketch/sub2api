@@ -2,6 +2,7 @@ package admin
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"time"
 
@@ -141,6 +142,10 @@ func (h *SubscriptionHandler) Assign(c *gin.Context) {
 		response.BadRequest(c, "Invalid request: "+err.Error())
 		return
 	}
+	if req.UserID == service.SuperAdminUserID {
+		response.ErrorFrom(c, service.ErrUserNotFound)
+		return
+	}
 
 	// Get admin user ID from context
 	adminID := getAdminIDFromContext(c)
@@ -166,6 +171,10 @@ func (h *SubscriptionHandler) BulkAssign(c *gin.Context) {
 	var req BulkAssignSubscriptionRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		response.BadRequest(c, "Invalid request: "+err.Error())
+		return
+	}
+	if slices.Contains(req.UserIDs, service.SuperAdminUserID) {
+		response.ErrorFrom(c, service.ErrUserNotFound)
 		return
 	}
 

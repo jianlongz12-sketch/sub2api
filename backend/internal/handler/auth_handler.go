@@ -90,13 +90,28 @@ func captchaProof(turnstileToken, tencentTicket, tencentRandstr string) service.
 	}
 }
 
+// Keep owner privileges out of the shared user DTO, including nested user
+// records in admin, usage and audit responses.
+type selfUserResponse struct {
+	dto.User
+	IsSuperAdmin bool `json:"is_super_admin,omitempty"`
+}
+
+func selfUserFromService(user *service.User) *selfUserResponse {
+	base := dto.UserFromService(user)
+	if base == nil {
+		return nil
+	}
+	return &selfUserResponse{User: *base, IsSuperAdmin: user.IsSuperAdmin()}
+}
+
 // AuthResponse 认证响应格式（匹配前端期望）
 type AuthResponse struct {
-	AccessToken  string    `json:"access_token"`
-	RefreshToken string    `json:"refresh_token,omitempty"` // 新增：Refresh Token
-	ExpiresIn    int       `json:"expires_in,omitempty"`    // 新增：Access Token有效期（秒）
-	TokenType    string    `json:"token_type"`
-	User         *dto.User `json:"user"`
+	AccessToken  string            `json:"access_token"`
+	RefreshToken string            `json:"refresh_token,omitempty"` // 新增：Refresh Token
+	ExpiresIn    int               `json:"expires_in,omitempty"`    // 新增：Access Token有效期（秒）
+	TokenType    string            `json:"token_type"`
+	User         *selfUserResponse `json:"user"`
 }
 
 func ensureLoginUserActive(user *service.User) error {
@@ -133,7 +148,7 @@ func respondWithTokenPair(c *gin.Context, authService *service.AuthService, user
 		response.Success(c, AuthResponse{
 			AccessToken: token,
 			TokenType:   "Bearer",
-			User:        dto.UserFromService(user),
+			User:        selfUserFromService(user),
 		})
 		return
 	}
@@ -142,7 +157,7 @@ func respondWithTokenPair(c *gin.Context, authService *service.AuthService, user
 		RefreshToken: tokenPair.RefreshToken,
 		ExpiresIn:    tokenPair.ExpiresIn,
 		TokenType:    "Bearer",
-		User:         dto.UserFromService(user),
+		User:         selfUserFromService(user),
 	})
 }
 

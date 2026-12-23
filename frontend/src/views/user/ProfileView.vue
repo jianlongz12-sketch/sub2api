@@ -6,6 +6,7 @@
     >
       <ProfileInfoCard
         :user="user"
+        :is-super-admin="authStore.isSuperAdmin"
         :linuxdo-enabled="linuxdoOAuthEnabled"
         :dingtalk-enabled="dingtalkOAuthEnabled"
         :oidc-enabled="oidcOAuthEnabled"

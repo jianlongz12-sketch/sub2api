@@ -56,7 +56,7 @@ func TestCreateAndRedeem_TypeDefaultsToBalance(t *testing.T) {
 	code := postCreateAndRedeemValidation(t, h, map[string]any{
 		"code":    "test-balance-default",
 		"value":   10.0,
-		"user_id": 1,
+		"user_id": 2,
 	})
 
 	assert.NotEqual(t, http.StatusBadRequest, code,
@@ -69,7 +69,7 @@ func TestCreateAndRedeem_SubscriptionRequiresGroupID(t *testing.T) {
 		"code":          "test-sub-no-group",
 		"type":          "subscription",
 		"value":         29.9,
-		"user_id":       1,
+		"user_id":       2,
 		"validity_days": 30,
 		// group_id 缺失
 	})
@@ -87,7 +87,7 @@ func TestCreateAndRedeem_SubscriptionRequiresNonZeroValidityDays(t *testing.T) {
 			"code":          "test-sub-bad-days-zero",
 			"type":          "subscription",
 			"value":         29.9,
-			"user_id":       1,
+			"user_id":       2,
 			"group_id":      groupID,
 			"validity_days": 0,
 		})
@@ -101,7 +101,7 @@ func TestCreateAndRedeem_SubscriptionRequiresNonZeroValidityDays(t *testing.T) {
 			"code":          "test-sub-negative-days",
 			"type":          "subscription",
 			"value":         29.9,
-			"user_id":       1,
+			"user_id":       2,
 			"group_id":      groupID,
 			"validity_days": -7,
 		})
@@ -118,7 +118,7 @@ func TestCreateAndRedeem_SubscriptionValidParamsPassValidation(t *testing.T) {
 		"code":          "test-sub-valid",
 		"type":          "subscription",
 		"value":         29.9,
-		"user_id":       1,
+		"user_id":       2,
 		"group_id":      groupID,
 		"validity_days": 31,
 	})
@@ -134,7 +134,7 @@ func TestCreateAndRedeem_BalanceIgnoresSubscriptionFields(t *testing.T) {
 		"code":    "test-balance-no-extras",
 		"type":    "balance",
 		"value":   50.0,
-		"user_id": 1,
+		"user_id": 2,
 	})
 
 	assert.NotEqual(t, http.StatusBadRequest, code,

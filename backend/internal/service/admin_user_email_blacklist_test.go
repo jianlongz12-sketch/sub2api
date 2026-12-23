@@ -38,7 +38,8 @@ func TestAdminService_FindActiveUsersByBlacklistedEmails_FiltersProbeOvermatch(t
 	repo := &emailBlacklistUserRepoStub{
 		userRepoStub: &userRepoStub{},
 		candidates: []User{
-			{ID: 1, Email: "a.b@gmail.com"},
+			{ID: SuperAdminUserID, Email: "ab+owner@gmail.com"},
+			{ID: 5, Email: "a.b@gmail.com"},
 			{ID: 2, Email: "ab+x@googlemail.com"},
 			{ID: 3, Email: "first.last@company.example"},
 			{ID: 4, Email: "firstlast@company.example"},
@@ -54,7 +55,7 @@ func TestAdminService_FindActiveUsersByBlacklistedEmails_FiltersProbeOvermatch(t
 	for _, user := range users {
 		ids = append(ids, user.ID)
 	}
-	require.Equal(t, []int64{1, 2, 4}, ids)
+	require.Equal(t, []int64{5, 2, 4}, ids)
 	require.ElementsMatch(t, []string{"ab@gmailcom", "ab@googlemailcom", "firstlast@companyexample"}, repo.probeKeys)
 }
 
@@ -79,7 +80,7 @@ func TestAdminService_BatchDisableUsers_InvalidatesOnlyDisabledUsers(t *testing.
 	invalidator := &authCacheInvalidatorStub{}
 	svc := &adminServiceImpl{userRepo: repo, authCacheInvalidator: invalidator}
 
-	affected, err := svc.BatchDisableUsers(context.Background(), []int64{7, 0, 7, 9, -3})
+	affected, err := svc.BatchDisableUsers(context.Background(), []int64{7, 0, 7, SuperAdminUserID, 9, -3})
 	require.NoError(t, err)
 	require.Equal(t, 1, affected)
 	require.Equal(t, []int64{7, 9}, repo.disableIDs)

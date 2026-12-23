@@ -19,6 +19,7 @@ vi.mock('@/api/admin', () => ({
   }
 }))
 
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ isSuperAdmin: false }) }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showSuccess: vi.fn(), showError }) }))
 
 vi.mock('vue-i18n', async () => ({
@@ -94,6 +95,20 @@ describe('ChannelsView edit description', () => {
   it.each(['', '   '])('sends an empty description when the existing one is cleared (%j)', async value => {
     const request = await editAndSubmitDescription(value)
     expect(request).toHaveProperty('description', '')
+  })
+
+  it('leaves account pricing untouched when a regular admin changes the description', async () => {
+    listChannels.mockResolvedValue({
+      items: [{
+        ...makeChannel(),
+        apply_pricing_to_account_stats: true,
+        account_stats_pricing_rules: [{ name: 'Rule', group_ids: [11], account_ids: [42], pricing: [] }]
+      }],
+      total: 1
+    })
+    const request = await editAndSubmitDescription('New description')
+    expect(request).not.toHaveProperty('account_stats_pricing_rules')
+    expect(request).not.toHaveProperty('apply_pricing_to_account_stats')
   })
 
   it('sends the trimmed description when it is changed', async () => {

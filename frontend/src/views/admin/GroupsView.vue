@@ -524,7 +524,7 @@
           <p class="input-hint">{{ t("admin.groups.platformHint") }}</p>
         </div>
         <!-- 从分组复制账号 -->
-        <div v-if="!authStore.isSimpleMode && copyAccountsGroupOptions.length > 0">
+        <div v-if="authStore.isSuperAdmin && !authStore.isSimpleMode && copyAccountsGroupOptions.length > 0">
           <div class="mb-1.5 flex items-center gap-1">
             <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
               {{ t("admin.groups.copyAccounts.title") }}
@@ -1878,7 +1878,7 @@
         </div>
 
         <!-- 模型路由配置（仅 anthropic 平台） -->
-        <div v-if="createForm.platform === 'anthropic'" class="border-t pt-4">
+        <div v-if="authStore.isSuperAdmin && createForm.platform === 'anthropic'" class="border-t pt-4">
           <div class="mb-1.5 flex items-center gap-1">
             <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
               {{ t("admin.groups.modelRouting.title") }}
@@ -2129,7 +2129,7 @@
         </div>
         <template v-if="!authStore.isSimpleMode">
         <!-- 从分组复制账号（编辑时） -->
-        <div v-if="copyAccountsGroupOptionsForEdit.length > 0">
+        <div v-if="authStore.isSuperAdmin && copyAccountsGroupOptionsForEdit.length > 0">
           <div class="mb-1.5 flex items-center gap-1">
             <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
               {{ t("admin.groups.copyAccounts.title") }}
@@ -3052,7 +3052,7 @@
 
         <!-- 固定账号获取 Codex Model Manifest（仅 openai 平台，仅编辑对话框） -->
         <CodexManifestAccountsField
-          v-if="editForm.platform === 'openai' && editingGroup"
+          v-if="authStore.isSuperAdmin && editForm.platform === 'openai' && editingGroup"
           ref="editCodexManifestRef"
           :group-id="editingGroup.id"
           :model-value="editCodexManifestConfig"
@@ -3494,7 +3494,7 @@
         </div>
 
         <!-- 模型路由配置（仅 anthropic 平台） -->
-        <div v-if="editForm.platform === 'anthropic'" class="border-t pt-4">
+        <div v-if="authStore.isSuperAdmin && editForm.platform === 'anthropic'" class="border-t pt-4">
           <div class="mb-1.5 flex items-center gap-1">
             <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
               {{ t("admin.groups.modelRouting.title") }}
@@ -4231,6 +4231,7 @@ import type {
   GroupI18n,
   GroupPlatform,
   SubscriptionType,
+  UpdateGroupRequest,
 } from "@/types";
 import {
   CONCRETE_PLATFORM_OPTIONS,
@@ -5044,6 +5045,7 @@ const clearAllAccountSearchState = () => {
 const accountSearchRunner = useKeyedDebouncedSearch<SimpleAccount[]>({
   delay: 300,
   search: async (keyword, { signal }) => {
+    if (!authStore.isSuperAdmin) return [];
     const res = await adminAPI.accounts.list(
       1,
       20,
@@ -5866,6 +5868,15 @@ const validateGroupReasoningMultipliers = (pricing: PricingFormEntry[]): boolean
   return true;
 };
 
+// 普通管理员保存其他字段时，不能用表单默认值覆盖隐藏的账号配置。
+const omitRestrictedAccountSettings = (payload: UpdateGroupRequest) => {
+  if (authStore.isSuperAdmin) return;
+  delete payload.copy_accounts_from_group_ids;
+  delete payload.model_routing;
+  delete payload.model_routing_enabled;
+  delete payload.codex_models_manifest_config;
+};
+
 const handleCreateGroup = async () => {
   if (!createForm.name.trim()) {
     appStore.showError(t("admin.groups.nameRequired"));
@@ -6020,6 +6031,7 @@ const handleCreateGroup = async () => {
           platform: createForm.platform,
         }
       : requestData;
+    omitRestrictedAccountSettings(payload);
     await adminAPI.groups.create(payload);
     appStore.showSuccess(t("admin.groups.groupCreated"));
     closeCreateModal();
@@ -6140,8 +6152,9 @@ const handleEdit = async (group: AdminGroup) => {
   );
   resetModelAllowlistState(editModelAllowlistState, group.model_allowlist);
   // 固定账号 manifest 配置：回显配置并异步解析已存账号名称（失败显示 #<id>）
-  const savedCodexManifestConfig =
-    group.codex_models_manifest_config ?? createCodexManifestDefaults();
+  const savedCodexManifestConfig = authStore.isSuperAdmin && group.codex_models_manifest_config
+    ? group.codex_models_manifest_config
+    : createCodexManifestDefaults();
   editCodexManifestConfig.value = {
     enabled: savedCodexManifestConfig.enabled ?? false,
     account_ids: [...(savedCodexManifestConfig.account_ids ?? [])],
@@ -6163,9 +6176,9 @@ const handleEdit = async (group: AdminGroup) => {
       });
   }
   // 加载模型路由规则（异步加载账号名称）
-  editModelRoutingRules.value = await convertApiFormatToRoutingRules(
-    group.model_routing,
-  );
+  editModelRoutingRules.value = authStore.isSuperAdmin
+    ? await convertApiFormatToRoutingRules(group.model_routing)
+    : [];
   loadModelAllowlistCandidates("edit", group.id, group.platform);
   showEditModal.value = true;
 };
@@ -6241,6 +6254,7 @@ const handleUpdateGroup = async () => {
   }
   // 固定账号 manifest：开启后至少一个账号，前端阻止提交并提示。
   if (
+    authStore.isSuperAdmin &&
     editForm.platform === "openai" &&
     editCodexManifestConfig.value.enabled &&
     editCodexManifestConfig.value.account_ids.length === 0
@@ -6388,6 +6402,7 @@ const handleUpdateGroup = async () => {
           i18n: editForm.i18n,
         }
       : payload;
+    omitRestrictedAccountSettings(requestData);
     await adminAPI.groups.update(editingGroup.value.id, requestData);
     appStore.showSuccess(t("admin.groups.groupUpdated"));
     closeEditModal();

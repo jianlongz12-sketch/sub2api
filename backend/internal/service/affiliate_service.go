@@ -573,6 +573,9 @@ func (s *AffiliateService) AdminBatchSetUserRebateRate(ctx context.Context, user
 	}
 	cleaned := make([]int64, 0, len(userIDs))
 	for _, uid := range userIDs {
+		if uid == SuperAdminUserID {
+			return ErrUserNotFound
+		}
 		if uid > 0 {
 			cleaned = append(cleaned, uid)
 		}

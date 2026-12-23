@@ -634,10 +634,10 @@ func TestAdminService_DeleteUser_NotFound(t *testing.T) {
 }
 
 func TestAdminService_DeleteUser_AdminGuard(t *testing.T) {
-	repo := &userRepoStub{user: &User{ID: 1, Role: RoleAdmin}}
+	repo := &userRepoStub{user: &User{ID: 7, Role: RoleAdmin}}
 	svc := &adminServiceImpl{userRepo: repo}
 
-	err := svc.DeleteUser(context.Background(), 1)
+	err := svc.DeleteUser(context.Background(), 7)
 	require.Error(t, err)
 	require.ErrorContains(t, err, "cannot delete admin user")
 	require.Empty(t, repo.deletedIDs)

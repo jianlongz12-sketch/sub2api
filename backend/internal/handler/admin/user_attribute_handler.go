@@ -2,6 +2,7 @@ package admin
 
 import (
 	"encoding/json"
+	"slices"
 	"strconv"
 	"time"
 
@@ -332,6 +333,7 @@ func (h *UserAttributeHandler) GetBatchUserAttributes(c *gin.Context) {
 	}
 
 	userIDs := normalizeInt64IDList(req.UserIDs)
+	userIDs = slices.DeleteFunc(userIDs, func(id int64) bool { return id == service.SuperAdminUserID })
 	if len(userIDs) == 0 {
 		response.Success(c, BatchUserAttributesResponse{Attributes: map[int64]map[int64]string{}})
 		return

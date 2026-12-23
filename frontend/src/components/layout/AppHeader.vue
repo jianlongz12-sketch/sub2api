@@ -124,7 +124,7 @@
                 {{ displayName }}
               </div>
               <div class="text-xs text-gray-500 dark:text-dark-400">
-                {{ t('admin.users.roles.' + user.role) }}
+                {{ authStore.isSuperAdmin ? t('profile.superAdministrator') : t('admin.users.roles.' + user.role) }}
               </div>
             </div>
             <Icon name="chevronDown" size="sm" class="hidden text-gray-400 md:block" />

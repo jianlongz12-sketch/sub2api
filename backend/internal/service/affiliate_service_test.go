@@ -151,6 +151,12 @@ func (s *affiliateWithdrawRepoStub) WithdrawQuota(_ context.Context, userID int6
 
 const testAffiliateWithdrawKey = "affiliate-withdraw-7-3f2b8c1e"
 
+func TestAdminBatchRebateRejectsOwnerBeforeWriting(t *testing.T) {
+	svc := &AffiliateService{repo: &affiliateWithdrawRepoStub{}}
+	err := svc.AdminBatchSetUserRebateRate(context.Background(), []int64{2, SuperAdminUserID}, nil)
+	require.ErrorIs(t, err, ErrUserNotFound)
+}
+
 // TestAdminWithdrawQuota_RejectsInvalidAmount 覆盖线下提现金额校验：非正数、
 // NaN/Inf、舍入到 8 位小数后为 0 或溢出的金额都在服务层拒绝，不进入仓储。
 func TestAdminWithdrawQuota_RejectsInvalidAmount(t *testing.T) {

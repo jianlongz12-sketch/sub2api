@@ -1328,11 +1328,12 @@ func (r *affiliateRepository) ListUsersWithCustomSettings(ctx context.Context, f
 FROM user_affiliates ua
 JOIN users u ON u.id = ua.user_id
 WHERE (ua.aff_code_custom = true OR ua.aff_rebate_rate_percent IS NOT NULL)
+  AND u.id <> $2
   AND (u.email ILIKE $1 OR u.username ILIKE $1)`
 
 	client := clientFromContext(ctx, r.client)
 
-	total, err := scanInt64(ctx, client, "SELECT COUNT(*)"+baseFrom, likePattern)
+	total, err := scanInt64(ctx, client, "SELECT COUNT(*)"+baseFrom, likePattern, service.SuperAdminUserID)
 	if err != nil {
 		return nil, 0, fmt.Errorf("count affiliate admin entries: %w", err)
 	}
@@ -1346,9 +1347,9 @@ SELECT ua.user_id,
        ua.aff_rebate_rate_percent,
        ua.aff_count` + baseFrom + `
 ORDER BY ua.updated_at DESC
-LIMIT $2 OFFSET $3`
+LIMIT $3 OFFSET $4`
 
-	rows, err := client.QueryContext(ctx, listQuery, likePattern, pageSize, offset)
+	rows, err := client.QueryContext(ctx, listQuery, likePattern, service.SuperAdminUserID, pageSize, offset)
 	if err != nil {
 		return nil, 0, fmt.Errorf("list affiliate admin entries: %w", err)
 	}

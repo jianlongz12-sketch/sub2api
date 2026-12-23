@@ -103,7 +103,7 @@ func (s *scopedRouteReferrals) SendInvite(context.Context, service.OpenAIReferra
 	return nil
 }
 
-func TestScopedAdminRegisteredStatisticsAndOpenAIRoutes(t *testing.T) {
+func TestScopedAdminStatisticsAndOpenAIPolicy(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	cases := []struct {
 		permission, method, path, body string
@@ -172,8 +172,22 @@ func TestScopedAdminRegisteredStatisticsAndOpenAIRoutes(t *testing.T) {
 				accounts := adminhandler.NewAccountHandler(admin, nil, nil, nil, nil, nil, nil, usage, nil, nil, nil, nil, nil, nil)
 				openai := adminhandler.NewOpenAIOAuthHandler(nil, admin, quota, nil)
 				groups := adminhandler.NewGroupHandler(admin, nil, service.NewGroupCapacityService(repo, &scopedRouteCapacityGroups{}, nil, nil, nil))
+				h := &handler.Handlers{Admin: &handler.AdminHandlers{Account: accounts, OpenAIOAuth: openai, Group: groups}}
 				router := gin.New()
-				RegisterAdminRoutes(router.Group("/api/v1"), &handler.Handlers{Admin: &handler.AdminHandlers{Account: accounts, OpenAIOAuth: openai, Group: groups}}, auth, middleware.AuditLogMiddleware(func(c *gin.Context) { c.Next() }), middleware.StepUpAuthMiddleware(func(c *gin.Context) { c.Next() }), nil, nil)
+				RegisterAdminRoutes(router.Group("/api/v1"), h, auth, middleware.AuditLogMiddleware(func(c *gin.Context) { c.Next() }), middleware.StepUpAuthMiddleware(func(c *gin.Context) { c.Next() }), nil, nil)
+				if !strings.HasPrefix(tc.path, "/groups") {
+					request := httptest.NewRequest(tc.method, "/api/v1/admin"+tc.path, strings.NewReader(tc.body))
+					request.Header.Set("x-api-key", key)
+					request.Header.Set("Content-Type", "application/json")
+					recorder := httptest.NewRecorder()
+					router.ServeHTTP(recorder, request)
+					require.Equal(t, 403, recorder.Code, recorder.Body.String())
+					require.Zero(t, calls.Load())
+					require.Zero(t, logs.reads.Load())
+					require.Zero(t, referrals.queries.Load())
+					require.Zero(t, referrals.sends.Load())
+					router = newScopedAccountPolicyRouter(auth, h)
+				}
 				request := httptest.NewRequest(tc.method, "/api/v1/admin"+tc.path, strings.NewReader(tc.body))
 				request.Header.Set("x-api-key", key)
 				request.Header.Set("Content-Type", "application/json")

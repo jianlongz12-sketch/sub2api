@@ -47,7 +47,7 @@ func TestAdminServiceBatchUpdateLimitsPassesOnlyProvidedFields(t *testing.T) {
 
 	affected, err := service.BatchUpdateLimits(
 		context.Background(),
-		[]int64{3, 0, 3, 7, -1},
+		[]int64{3, 0, 3, SuperAdminUserID, 7, -1},
 		&concurrency,
 		nil,
 	)

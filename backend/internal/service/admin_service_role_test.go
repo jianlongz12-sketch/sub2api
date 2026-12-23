@@ -25,6 +25,44 @@ func TestAdminService_CreateUser_WithAdminRole(t *testing.T) {
 	require.Equal(t, RoleAdmin, user.Role)
 }
 
+func TestAdminService_SuperAdminCannotBeAssigned(t *testing.T) {
+	repo := &rpmUserRepoStub{userRepoStub: &userRepoStub{user: &User{ID: 42, Role: RoleUser}}}
+	svc := &adminServiceImpl{userRepo: repo}
+	ctx := context.Background()
+	_, err := svc.CreateUser(ctx, &CreateUserInput{Role: "super_admin"})
+	require.Error(t, err)
+	require.Empty(t, repo.created)
+	_, err = svc.UpdateUser(ctx, 42, &UpdateUserInput{Role: "super_admin"})
+	require.Error(t, err)
+	require.Nil(t, repo.lastUpdated)
+}
+
+func TestAdminService_SuperAdminIsNotAManagementTarget(t *testing.T) {
+	ctx := context.Background()
+	// Refuse before fetching the account or touching identities, keys, or the cache.
+	svc := &adminServiceImpl{}
+	_, err := svc.GetUser(ctx, SuperAdminUserID)
+	require.ErrorIs(t, err, ErrUserNotFound)
+	_, err = svc.GetUserIncludeDeleted(ctx, SuperAdminUserID)
+	require.ErrorIs(t, err, ErrUserNotFound)
+	for _, input := range []UpdateUserInput{{Role: RoleUser}, {Status: StatusDisabled}, {Password: "new-password"}} {
+		_, err = svc.UpdateUser(ctx, SuperAdminUserID, &input)
+		require.ErrorIs(t, err, ErrUserNotFound)
+	}
+	_, err = svc.BindUserAuthIdentity(ctx, SuperAdminUserID, AdminBindAuthIdentityInput{})
+	require.ErrorIs(t, err, ErrUserNotFound)
+	_, err = svc.UpdateUserBalance(ctx, SuperAdminUserID, 1, "set", "")
+	require.ErrorIs(t, err, ErrUserNotFound)
+	require.ErrorIs(t, svc.DeleteUser(ctx, SuperAdminUserID), ErrUserNotFound)
+	require.ErrorIs(t, (&UserService{}).Delete(ctx, SuperAdminUserID), ErrUserNotFound)
+	require.ErrorIs(t, (&UserService{}).UpdateStatus(ctx, SuperAdminUserID, StatusDisabled), ErrUserNotFound)
+	for _, mode := range []string{"add", "set"} {
+		affected, err := svc.BatchUpdateConcurrency(ctx, []int64{SuperAdminUserID}, 5, mode)
+		require.NoError(t, err)
+		require.Zero(t, affected)
+	}
+}
+
 func TestAdminService_CreateUser_DefaultsToUserRole(t *testing.T) {
 	repo := &userRepoStub{nextID: 31}
 	svc := &adminServiceImpl{userRepo: repo}

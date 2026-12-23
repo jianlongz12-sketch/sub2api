@@ -3,6 +3,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import type { AdminUsageQueryParams } from '@/api/admin/usage'
 import UsageCleanupDialog from '../UsageCleanupDialog.vue'
 import UsageFilters from '../UsageFilters.vue'
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ isSuperAdmin: true }) }))
 import Pagination from '@/components/common/Pagination.vue'
 
 const { listCleanupTasks, createCleanupTask, showError } = vi.hoisted(() => ({

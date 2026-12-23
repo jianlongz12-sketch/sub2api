@@ -85,7 +85,7 @@
         </div>
 
         <!-- Account Filter -->
-        <div ref="accountSearchRef" class="usage-filter-dropdown relative w-full sm:w-auto sm:min-w-[220px]">
+        <div v-if="authStore.isSuperAdmin" ref="accountSearchRef" class="usage-filter-dropdown relative w-full sm:w-auto sm:min-w-[220px]">
           <label class="input-label">{{ t('admin.usage.account') }}</label>
           <input
             v-model="accountKeyword"
@@ -202,6 +202,7 @@
 import { ref, onMounted, onUnmounted, toRef, watch, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
+import { useAuthStore } from '@/stores/auth'
 import Select, { type SelectOption } from '@/components/common/Select.vue'
 import { COMMON_ERROR_STATUS_CODES } from '@/utils/errorBadges'
 import type { SimpleApiKey, SimpleUser } from '@/api/admin/usage'
@@ -240,6 +241,7 @@ const emit = defineEmits([
 ])
 
 const { t } = useI18n()
+const authStore = useAuthStore()
 const filters = toRef(props, 'modelValue')
 
 const userSearchRef = ref<HTMLElement | null>(null)
@@ -427,7 +429,7 @@ const onClearApiKey = () => {
 const debounceAccountSearch = () => {
   if (accountSearchTimeout) clearTimeout(accountSearchTimeout)
   accountSearchTimeout = setTimeout(async () => {
-    if (!accountKeyword.value) {
+    if (!authStore.isSuperAdmin || !accountKeyword.value) {
       accountResults.value = []
       return
     }

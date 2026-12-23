@@ -29,7 +29,7 @@ func (h *SettingHandler) ListScopedAdminKeys(c *gin.Context) {
 		response.ErrorFrom(c, e)
 		return
 	}
-	response.Success(c, gin.H{"items": items, "permissions": adminaccess.PermissionCatalog()})
+	response.Success(c, gin.H{"items": items, "permissions": adminaccess.DelegablePermissions()})
 }
 func (h *SettingHandler) CreateScopedAdminKey(c *gin.Context) {
 	if !requireAdminKeyJWT(c) {

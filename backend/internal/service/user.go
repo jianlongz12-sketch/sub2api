@@ -75,6 +75,14 @@ func (u *User) IsAdmin() bool {
 	return u.Role == RoleAdmin
 }
 
+// SuperAdminUserID is the original site owner. This privilege is derived from
+// the authenticated user, never from a writable role or a token claim.
+const SuperAdminUserID int64 = 1
+
+func (u *User) IsSuperAdmin() bool {
+	return u != nil && u.ID == SuperAdminUserID && u.IsAdmin()
+}
+
 func (u *User) IsActive() bool {
 	return u.Status == StatusActive
 }

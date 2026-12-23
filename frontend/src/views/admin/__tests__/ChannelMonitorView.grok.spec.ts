@@ -51,6 +51,7 @@ vi.mock('@/api/groups', () => ({
   userGroupsAPI: { getUserGroupRates: vi.fn() },
 }))
 
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ isSuperAdmin: true }) }))
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
     cachedPublicSettings: null,

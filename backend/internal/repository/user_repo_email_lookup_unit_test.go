@@ -10,6 +10,7 @@ import (
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/ent/enttest"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/stretchr/testify/require"
 
@@ -34,6 +35,41 @@ func newUserEntRepo(t *testing.T) (*userRepository, *dbent.Client) {
 	t.Cleanup(func() { _ = client.Close() })
 
 	return newUserRepositoryWithSQL(client, db), client
+}
+
+func TestUserRepositoryProtectsSuperAdminBeforePaginationAndDelete(t *testing.T) {
+	ctx := context.Background()
+	repo, _ := newUserEntRepo(t)
+	for _, email := range []string{"bootstrap@example.com", "second@example.com", "third@example.com"} {
+		require.NoError(t, repo.Create(ctx, &service.User{
+			Email: email, PasswordHash: "hash", Role: service.RoleAdmin, Status: service.StatusActive,
+		}))
+	}
+	owner, err := repo.GetByEmail(ctx, "bootstrap@example.com")
+	require.NoError(t, err)
+	require.Equal(t, service.SuperAdminUserID, owner.ID)
+	params := pagination.PaginationParams{Page: 1, PageSize: 1, SortBy: "id", SortOrder: "asc"}
+	filters := service.UserListFilters{Role: service.RoleAdmin, ExcludeSuperAdmin: true}
+	users, page, err := repo.ListWithFilters(ctx, params, filters)
+	require.NoError(t, err)
+	require.EqualValues(t, 2, page.Total)
+	require.Len(t, users, 1)
+	require.Equal(t, "second@example.com", users[0].Email)
+
+	filters.Search = "bootstrap"
+	filters.IncludeDeleted = true
+	users, page, err = repo.ListWithFilters(ctx, params, filters)
+	require.NoError(t, err)
+	require.Empty(t, users)
+	require.Zero(t, page.Total)
+
+	require.ErrorIs(t, repo.Delete(ctx, owner.ID), service.ErrUserNotFound)
+	_, err = repo.GetByID(ctx, owner.ID)
+	require.NoError(t, err)
+	// The last-admin safety check still sees all administrators.
+	_, page, err = repo.ListWithFilters(ctx, params, service.UserListFilters{Role: service.RoleAdmin})
+	require.NoError(t, err)
+	require.EqualValues(t, 3, page.Total)
 }
 
 func TestUserRepositoryGetByEmailNormalizesLegacySpacingAndCase(t *testing.T) {

@@ -212,34 +212,25 @@ func TestMCPPreservesLargeIntegerQueryFilters(t *testing.T) {
 	require.Equal(t, "12345678", observed)
 }
 
-func TestMCPAccountStatusFiltersMatchManagementAPI(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	var observed []string
-	inner := gin.New()
-	inner.GET("/api/v1/admin/accounts", DispatchAuth(true), func(c *gin.Context) {
-		observed = append(observed, c.Query("status"))
-		c.JSON(http.StatusOK, gin.H{"data": []any{}})
-	})
-	r, _ := newTestEndpoint(inner)
-	for _, status := range []string{"active", "inactive", "error", "rate_limited", "temp_unschedulable", "unschedulable"} {
-		t.Run(status, func(t *testing.T) {
-			before := len(observed)
-			_, result := rpc(t, r, "admin-reader", "tools/call", map[string]any{
-				"name": "admin_list_accounts", "arguments": map[string]any{"query": map[string]any{"status": status}},
-			})
-			require.NotContains(t, result, "error")
-			require.Len(t, observed, before+1)
-			require.Equal(t, status, observed[before])
-		})
+func TestMCPDoesNotDelegateAccountManagement(t *testing.T) {
+	calls := 0
+	r, auth := newTestEndpoint(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { calls++ }))
+	auth.principals["owner"] = &service.MCPPrincipal{
+		UserID: service.SuperAdminUserID, GrantID: "owner", Role: service.RoleAdmin, Scope: service.MCPScopeAdmin,
 	}
-	t.Run("reject unsupported overloaded filter", func(t *testing.T) {
-		before := len(observed)
-		_, result := rpc(t, r, "admin-reader", "tools/call", map[string]any{
-			"name": "admin_list_accounts", "arguments": map[string]any{"query": map[string]any{"status": "overloaded"}},
+	for _, token := range []string{"admin", "admin-reader", "owner"} {
+		_, result := rpc(t, r, token, "tools/list", map[string]any{})
+		names := toolNames(t, result)
+		require.Contains(t, names, "admin_list_users")
+		for _, name := range []string{"admin_list_accounts", "admin_get_account", "admin_update_account", "admin_set_account_schedulable", "admin_clear_account_error"} {
+			require.NotContains(t, names, name)
+		}
+		_, result = rpc(t, r, token, "tools/call", map[string]any{
+			"name": "admin_list_accounts", "arguments": map[string]any{},
 		})
 		require.Contains(t, result, "error")
-		require.Len(t, observed, before, "unsupported status must be rejected before dispatch")
-	})
+	}
+	require.Zero(t, calls)
 }
 
 func TestMCPIdempotencyKeysAreRequiredAndIsolatedPerCredential(t *testing.T) {

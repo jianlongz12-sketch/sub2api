@@ -542,6 +542,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/admin/AccountsView.vue'),
     meta: {
       requiresAuth: true,
+      requiresSuperAdmin: true,
       requiresAdmin: true,
       title: 'Account Management',
       titleKey: 'admin.accounts.title',
@@ -814,6 +815,11 @@ router.beforeEach(async (to, _from, next) => {
     authInitialized = true
   }
 
+  if (to.meta.requiresSuperAdmin && authStore.isAuthenticated && !authStore.isSuperAdmin) {
+    next(authStore.isAdmin ? '/admin/dashboard' : '/dashboard')
+    return
+  }
+
   // Set page title
   const appStore = useAppStore()
   const adminSettingsStore = useAdminSettingsStore()
@@ -1011,7 +1017,7 @@ router.afterEach((to) => {
 
   // 懒初始化预加载（首次导航时创建，传入 router 实例）
   if (!routePrefetch) {
-    routePrefetch = useRoutePrefetch(router)
+    routePrefetch = useRoutePrefetch(router, () => useAuthStore().isSuperAdmin)
   }
   // 触发路由预加载（在浏览器空闲时执行）
   routePrefetch.triggerPrefetch(to)

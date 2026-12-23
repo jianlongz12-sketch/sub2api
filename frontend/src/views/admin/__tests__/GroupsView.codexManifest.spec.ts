@@ -7,12 +7,18 @@ import type { AdminGroup, CodexModelsManifestConfig } from "@/types";
 import GroupsView from "@/views/admin/GroupsView.vue";
 
 const {
+  authState,
+  getAccount,
+  updateGroup,
   listGroups,
   getModelAllowlistCandidates,
   getUsageSummary,
   getCapacitySummary,
   getLiveCapability,
 } = vi.hoisted(() => ({
+  authState: { isSimpleMode: false, isSuperAdmin: true },
+  getAccount: vi.fn(),
+  updateGroup: vi.fn(),
   listGroups: vi.fn(),
   getModelAllowlistCandidates: vi.fn(),
   getUsageSummary: vi.fn(),
@@ -30,18 +36,19 @@ vi.mock("@/api/admin", () => ({
       getCapacitySummary,
       getLiveCapability,
       create: vi.fn(),
-      update: vi.fn(),
+      update: updateGroup,
       delete: vi.fn(),
       duplicate: vi.fn(),
       updateSortOrder: vi.fn(),
     },
     accounts: {
       list: vi.fn(),
-      getById: vi.fn(),
+      getById: getAccount,
     },
   },
 }));
 
+vi.mock("@/stores/auth", () => ({ useAuthStore: () => authState }));
 vi.mock("@/stores/app", () => ({
   useAppStore: () => ({
     showError: vi.fn(),
@@ -222,7 +229,10 @@ const mountView = () =>
         GroupCapacityBadge: true,
         GroupRateMultipliersModal: true,
         GroupRPMOverridesModal: true,
-        ReasoningEffortPolicyFields: true,
+        ReasoningEffortPolicyFields: defineComponent({
+          template: "<div />",
+          methods: { validate: () => true },
+        }),
         CodexManifestAccountsField: CodexManifestAccountsFieldStub,
         PricingEntryCard: true,
         VueDraggable: true,
@@ -232,6 +242,9 @@ const mountView = () =>
 
 describe("GroupsView Codex manifest binding", () => {
   beforeEach(() => {
+    authState.isSuperAdmin = true;
+    getAccount.mockReset();
+    updateGroup.mockReset();
     localStorage.clear();
     listGroups.mockReset();
     getModelAllowlistCandidates.mockReset();
@@ -250,6 +263,34 @@ describe("GroupsView Codex manifest binding", () => {
     getUsageSummary.mockResolvedValue([]);
     getCapacitySummary.mockResolvedValue([]);
     getLiveCapability.mockResolvedValue({ supported: false });
+  });
+
+  it("omits account lookups and account settings for regular admins", async () => {
+    authState.isSuperAdmin = false;
+    listGroups.mockResolvedValueOnce({
+      items: [{
+        ...sourceGroup,
+        codex_models_manifest_config: { enabled: true, account_ids: [17] },
+        model_routing: { model: [23] },
+      }],
+      total: 1,
+    });
+    const wrapper = mountView();
+    await flushPromises();
+    const edit = wrapper.findAll("button").find((button) => button.text().includes("common.edit"));
+    await edit!.trigger("click");
+    await flushPromises();
+    expect(getAccount).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-testid="codex-manifest-field"]').exists()).toBe(false);
+    await wrapper.get("#edit-group-form").trigger("submit");
+    await flushPromises();
+    expect(updateGroup).toHaveBeenCalledOnce();
+    const payload = updateGroup.mock.calls[0][1];
+    expect(payload).not.toHaveProperty("codex_models_manifest_config");
+    expect(payload).not.toHaveProperty("model_routing");
+    expect(payload).not.toHaveProperty("model_routing_enabled");
+    expect(payload).not.toHaveProperty("copy_accounts_from_group_ids");
+    wrapper.unmount();
   });
 
   it("preserves consecutive child updates on the reactive edit config", async () => {

@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import { useClipboard } from '@/composables/useClipboard'
-import { useAppStore } from '@/stores'
+import { useAppStore, useAuthStore } from '@/stores'
 import { opsAPI, type OpsRequestDetailsParams, type OpsRequestDetail } from '@/api/admin/ops'
 import { parseTimeRangeMinutes, formatDateTime } from '../utils/opsFormatters'
 import { getAccountNameMap } from '../utils/accountNameMap'
@@ -35,6 +35,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const appStore = useAppStore()
+const authStore = useAuthStore()
 const { copyToClipboard } = useClipboard()
 
 // 与 DataTable 一致：< 768px 切换为卡片视图，避免宽表在移动端被截断。
@@ -165,6 +166,7 @@ const kindBadgeClass = (kind: string) => {
 
 // 明细行只带 account_id；账号名来自 lite 账号列表映射，缺项时强制刷新一次缓存（新建账号场景）。
 async function refreshAccountNames() {
+  if (!authStore.isSuperAdmin) return
   const ids = items.value
     .map(row => row.account_id)
     .filter((id): id is number => typeof id === 'number' && id > 0)
@@ -181,6 +183,7 @@ async function refreshAccountNames() {
 function accountLabel(row: OpsRequestDetail): string {
   const id = row.account_id
   if (typeof id !== 'number' || id <= 0) return '-'
+  if (!authStore.isSuperAdmin) return `#${id}`
   return accountNameById.value.get(id) || `#${id}`
 }
 </script>

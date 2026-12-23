@@ -5,7 +5,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Wei-Shaw/sub2api/internal/handler/dto"
 	"github.com/Wei-Shaw/sub2api/internal/handler/quotaview"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	middleware2 "github.com/Wei-Shaw/sub2api/internal/server/middleware"
@@ -84,7 +83,7 @@ type UpdateProfileRequest struct {
 }
 
 type userProfileResponse struct {
-	dto.User
+	selfUserResponse
 	AvatarURL         string                                 `json:"avatar_url,omitempty"`
 	AvatarSource      *userProfileSourceContext              `json:"avatar_source,omitempty"`
 	UsernameSource    *userProfileSourceContext              `json:"username_source,omitempty"`
@@ -539,14 +538,14 @@ func (h *UserHandler) buildUserProfileResponse(ctx context.Context, userID int64
 }
 
 func userProfileResponseFromService(user *service.User, identities service.UserIdentitySummarySet) userProfileResponse {
-	base := dto.UserFromService(user)
+	base := selfUserFromService(user)
 	if base == nil {
 		return userProfileResponse{}
 	}
 	bindings := userProfileBindingMap(identities)
 	profileSources, avatarSource, usernameSource := inferUserProfileSources(user, identities)
 	return userProfileResponse{
-		User:              *base,
+		selfUserResponse:  *base,
 		AvatarURL:         user.AvatarURL,
 		AvatarSource:      avatarSource,
 		UsernameSource:    usernameSource,

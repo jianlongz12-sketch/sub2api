@@ -81,6 +81,8 @@ type UserListFilters struct {
 	// IncludeDeleted 为 true 时绕过软删除过滤，返回含已删除（deleted_at 非空）的用户。
 	// 仅供 /admin/usage 的 SearchUsers 端点使用，其他列表调用方不要设置。
 	IncludeDeleted bool
+	// 管理端列表在分页、统计前排除保留账号；内部管理员总数校验仍需统计该账号。
+	ExcludeSuperAdmin bool
 }
 
 // UserUpdateFields 声明 UserRepository.Update 允许写回的列。
@@ -1142,7 +1144,7 @@ func (s *UserService) hydrateUserAvatar(ctx context.Context, user *User) error {
 
 // List 获取用户列表（管理员功能）
 func (s *UserService) List(ctx context.Context, params pagination.PaginationParams) ([]User, *pagination.PaginationResult, error) {
-	users, pagination, err := s.userRepo.List(ctx, params)
+	users, pagination, err := s.userRepo.ListWithFilters(ctx, params, UserListFilters{ExcludeSuperAdmin: true})
 	if err != nil {
 		return nil, nil, fmt.Errorf("list users: %w", err)
 	}
@@ -1187,6 +1189,9 @@ func (s *UserService) UpdateConcurrency(ctx context.Context, userID int64, concu
 
 // UpdateStatus 更新用户状态（管理员功能）
 func (s *UserService) UpdateStatus(ctx context.Context, userID int64, status string) error {
+	if userID == SuperAdminUserID {
+		return ErrUserNotFound
+	}
 	user, err := s.userRepo.GetByID(ctx, userID)
 	if err != nil {
 		return fmt.Errorf("get user: %w", err)
@@ -1206,6 +1211,9 @@ func (s *UserService) UpdateStatus(ctx context.Context, userID int64, status str
 
 // Delete 删除用户（管理员功能）
 func (s *UserService) Delete(ctx context.Context, userID int64) error {
+	if userID == SuperAdminUserID {
+		return ErrUserNotFound
+	}
 	if s.authCacheInvalidator != nil {
 		s.authCacheInvalidator.InvalidateAuthCacheByUserID(ctx, userID)
 	}

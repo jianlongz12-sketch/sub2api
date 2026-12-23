@@ -70,18 +70,6 @@ func ToolCatalog() []ToolSpec {
 	groupUpdate := catalogObject(groupUpdateFields)
 	groupUpdate["minProperties"] = 1
 
-	accountUpdate := catalogObject(map[string]any{
-		"name":                  catalogNonemptyText("Upstream account name", 100),
-		"notes":                 catalogText("Administrator notes", 2000),
-		"concurrency":           catalogInteger("Maximum concurrent requests", 1, 100000),
-		"priority":              catalogInteger("Scheduling priority; lower values are preferred", 0, 100000),
-		"rate_multiplier":       catalogNumber("Account cost multiplier; 0 means free", 0),
-		"status":                catalogEnum("Account availability", "active", "inactive", "error"),
-		"expires_at":            catalogInteger("Unix expiry timestamp in seconds; 0 removes expiry", 0, 253402300799),
-		"auto_pause_on_expired": catalogBool("Stop scheduling after expiry"),
-	})
-	accountUpdate["minProperties"] = 1
-
 	tools := []ToolSpec{
 		catalogTool("user_get_profile", "Get your profile, balance and account limits. Always uses the authenticated user.", "GET", "/user/profile", nil, nil),
 		catalogTool("user_get_platform_quotas", "Get your spending quota and usage windows for each platform.", "GET", "/user/platform-quotas", nil, nil),
@@ -120,18 +108,6 @@ func ToolCatalog() []ToolSpec {
 		catalogTool("admin_create_group", "Create a platform group with explicit platform and price multiplier. Returns the group; attach upstream accounts in the web console before serving traffic.", "POST", "/admin/groups", nil, groupCreate),
 		catalogTool("admin_update_group", "Update group name, pricing, spending limits, availability or model allowlist. Changes affect every user of this group. Only supplied fields change.", "PUT", "/admin/groups/:id", nil, groupUpdate),
 		catalogTool("admin_delete_group", "Delete a platform group. This can disrupt API keys and subscriptions associated with it. Returns the deletion result or a dependency error.", "DELETE", "/admin/groups/:id", nil, nil),
-		catalogTool("admin_list_accounts", "List upstream account metadata, status and scheduling settings with pagination. Credentials are omitted.", "GET", "/admin/accounts", catalogPage(map[string]any{
-			"search": catalogText("Search account name", 100), "platform": catalogText("Platform identifier", 64),
-			"status": catalogEnum("Account status", "active", "inactive", "error", "rate_limited", "temp_unschedulable", "unschedulable"),
-			"type":   catalogEnum("Upstream authentication type", "oauth", "setup-token", "apikey", "upstream", "bedrock", "service_account"),
-			"group":  catalogID("Group ID"), "lite": catalogBool("Request a lightweight account list"),
-		}), nil),
-		catalogTool("admin_get_account", "Get one upstream account's metadata and runtime status. Credentials are omitted.", "GET", "/admin/accounts/:id", nil, nil),
-		catalogTool("admin_update_account", "Update upstream account name, notes, concurrency, priority, cost multiplier, status or expiry. Does not accept credentials or network settings.", "PUT", "/admin/accounts/:id", nil, accountUpdate),
-		catalogTool("admin_set_account_schedulable", "Enable or disable scheduling for an upstream account. Disabling prevents selection for new requests. Returns updated account metadata.", "POST", "/admin/accounts/:id/schedulable", nil, catalogObject(map[string]any{
-			"schedulable": catalogBool("Whether the scheduler may select this account"),
-		}, "schedulable")),
-		catalogTool("admin_clear_account_error", "Clear an upstream account's error state so it can recover. Investigate and fix the cause first. Returns the recovery result.", "POST", "/admin/accounts/:id/clear-error", nil, nil),
 		catalogTool("admin_list_usage", "List platform-wide request usage, tokens and costs with pagination. Filter by user, account, group, model or inclusive date range.", "GET", "/admin/usage", catalogPage(catalogUsageFields(true)), nil),
 		catalogTool("admin_get_usage_stats", "Get platform-wide aggregate usage and costs; defaults to today. Both start_date and end_date should be supplied for a custom range.", "GET", "/admin/usage/stats", catalogObject(catalogUsageFields(true)), nil),
 		catalogTool("admin_list_subscriptions", "List platform subscriptions and their user/group associations, expiry and quota usage with pagination.", "GET", "/admin/subscriptions", catalogPage(map[string]any{

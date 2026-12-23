@@ -32,6 +32,7 @@ vi.mock('vue-i18n', async (importOriginal) => {
         if (key === 'profile.concurrencyLimit') return 'Concurrency Limit'
         if (key === 'profile.memberSince') return 'Member Since'
         if (key === 'profile.administrator') return 'Administrator'
+        if (key === 'profile.superAdministrator') return 'Super Administrator'
         if (key === 'profile.user') return 'User'
         if (key === 'profile.authBindings.providers.email') return 'Email'
         if (key === 'profile.authBindings.providers.linuxdo') return 'LinuxDo'
@@ -71,6 +72,18 @@ function createUser(overrides: Partial<User> = {}): User {
 }
 
 describe('ProfileInfoCard', () => {
+  it('shows the elevated role only in an authorized profile', async () => {
+    const wrapper = mount(ProfileInfoCard, {
+      props: { user: createUser({ id: 1, role: 'admin', is_super_admin: true }), isSuperAdmin: true },
+      global: { stubs: { Icon: true } }
+    })
+    expect(wrapper.text()).toContain('Super Administrator')
+    await wrapper.setProps({ user: createUser({ role: 'admin' }), isSuperAdmin: false })
+    expect(wrapper.text()).not.toContain('Super Administrator')
+    expect(wrapper.text()).toContain('Administrator')
+    wrapper.unmount()
+  })
+
   it.each([
     { avatar_source: 'dingtalk', username_source: 'dingtalk' },
     { profile_sources: { avatar: { provider: 'dingtalk' }, username: { provider: 'dingtalk' } } },

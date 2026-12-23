@@ -90,6 +90,14 @@ func PermissionCatalog() []Permission {
 	return result
 }
 
+// DelegablePermissions omits actions that now require the owner's personal
+// session. Keep the full catalog for parsing existing, stored key policies.
+func DelegablePermissions() []Permission {
+	return slices.DeleteFunc(PermissionCatalog(), func(p Permission) bool {
+		return p.Scope == "account" || p.ID == "openai.tokens.refresh"
+	})
+}
+
 // RouteAllowed 只检查动作准入；账户资源及字段必须再由专用处理器检查。
 func RouteAllowed(policy Policy, method, path string) bool {
 	if policy.FullAccess {

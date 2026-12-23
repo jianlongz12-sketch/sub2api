@@ -807,6 +807,7 @@ import type { BatchUserUsageStats } from '@/api/admin/dashboard'
 import type { PlatformQuotaItem } from '@/api/admin/users'
 import type { Column } from '@/components/common/types'
 import type { SelectOption } from '@/components/common/Select.vue'
+import { SUPER_ADMIN_USER_ID } from '@/constants/user'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import DataTable from '@/components/common/DataTable.vue'
@@ -1287,7 +1288,7 @@ const {
 })
 
 const handleSelectedKeysUpdate = (keys: Array<string | number>) => {
-  setSelectedIds(keys.filter((key): key is number => typeof key === 'number'))
+  setSelectedIds(keys.filter((key): key is number => typeof key === 'number' && key !== SUPER_ADMIN_USER_ID))
 }
 
 const getUserSelectionLabel = (user: AdminUser) =>
@@ -1581,7 +1582,7 @@ const loadUsers = async () => {
     if (signal.aborted) {
       return
     }
-    users.value = response.items
+    users.value = response.items.filter((user) => user.id !== SUPER_ADMIN_USER_ID)
     pagination.total = response.total
     pagination.pages = response.pages
     usageStats.value = {}
@@ -1589,8 +1590,8 @@ const loadUsers = async () => {
     platformQuotaStats.value = {}
 
     // Defer heavy secondary data so table can render first.
-    if (response.items.length > 0) {
-      const userIds = response.items.map((u) => u.id)
+    if (users.value.length > 0) {
+      const userIds = users.value.map((u) => u.id)
       const seq = ++secondaryDataSeq
       window.setTimeout(() => {
         if (signal.aborted || seq !== secondaryDataSeq) return
@@ -1764,6 +1765,7 @@ const closeGroupReplaceModal = () => {
 }
 
 const handleDelete = (user: AdminUser) => {
+  if (user.id === SUPER_ADMIN_USER_ID) return
   deletingUser.value = user
   showDeleteDialog.value = true
 }

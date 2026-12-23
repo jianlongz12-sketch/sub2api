@@ -39,7 +39,6 @@ func TestAdminFullAccessRegisteredRoutesPreserveFullHandlers(t *testing.T) {
 	r := gin.New()
 	RegisterAdminRoutes(r.Group("/api/v1"), &handler.Handlers{Admin: &handler.AdminHandlers{Account: account, Group: adminhandler.NewGroupHandler(svc, nil, nil), Proxy: adminhandler.NewProxyHandler(svc)}}, auth, middleware.AuditLogMiddleware(func(c *gin.Context) { c.Next() }), middleware.StepUpAuthMiddleware(func(c *gin.Context) { c.AbortWithStatus(403) }), nil, nil)
 	for _, tc := range []struct{ path, contains string }{
-		{"/accounts/3", `"group_ids":[2]`},
 		{"/groups/9", `"rate_multiplier":12.5`},
 		{"/proxies/9", `"password":"proxy-secret"`},
 	} {
@@ -51,7 +50,7 @@ func TestAdminFullAccessRegisteredRoutesPreserveFullHandlers(t *testing.T) {
 		require.Contains(t, w.Body.String(), tc.contains)
 	}
 	// 密钥全权模式仍不跨越真人会话边界。
-	for _, path := range []string{"/api/v1/admin/settings/admin-api-keys", "/api/v1/admin/accounts/data"} {
+	for _, path := range []string{"/api/v1/admin/settings/admin-api-keys", "/api/v1/admin/accounts/3", "/api/v1/admin/accounts/data", "/api/v1/admin/openai/accounts/3/quota"} {
 		req := httptest.NewRequest("GET", path, nil)
 		req.Header.Set("x-api-key", key)
 		w := httptest.NewRecorder()

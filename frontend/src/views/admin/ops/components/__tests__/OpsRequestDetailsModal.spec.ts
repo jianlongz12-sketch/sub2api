@@ -16,7 +16,9 @@ vi.mock('@vueuse/core', () => ({ useMediaQuery: () => ref(viewport.desktop) }))
 vi.mock('@/api/admin/ops', () => ({ opsAPI: { listRequestDetails } }))
 vi.mock('@/api/admin/accounts', () => ({ accountsAPI: { list: listAccounts } }))
 vi.mock('@/api', () => ({ adminAPI: { groups: { getAll: vi.fn().mockResolvedValue([]) } } }))
+const auth = { isSuperAdmin: true }
 vi.mock('@/stores', () => ({
+  useAuthStore: () => auth,
   useAppStore: () => ({ showError: vi.fn() }),
   useAdminSettingsStore: () => ({ opsRealtimeMonitoringEnabled: false }),
 }))
@@ -39,6 +41,7 @@ async function openDetails(sort: 'duration_desc' | 'ttft_desc') {
 describe('Ops request latency details', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    auth.isSuperAdmin = true
     resetAccountNameCacheForTests()
     viewport.desktop = true
     listRequestDetails.mockResolvedValue({
@@ -87,6 +90,18 @@ describe('Ops request latency details', () => {
     expect(wrapper.text()).not.toContain('5000 ms')
     if (desktop) expect(wrapper.findAll('tbody tr')[2].findAll('td')[5].text()).toBe('-')
     else expect(wrapper.text()).toContain('admin.ops.ttftLabel: -')
+    wrapper.unmount()
+  })
+
+  it('does not fetch account names or reuse cached names for other admins', async () => {
+    const privileged = await openDetails('ttft_desc')
+    privileged.unmount()
+    listAccounts.mockClear()
+    auth.isSuperAdmin = false
+    const wrapper = await openDetails('ttft_desc')
+    expect(wrapper.text()).toContain('#101')
+    expect(wrapper.text()).not.toContain('acc-alpha')
+    expect(listAccounts).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 

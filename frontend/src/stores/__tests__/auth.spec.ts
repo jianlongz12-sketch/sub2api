@@ -325,6 +325,33 @@ describe('useAuthStore', () => {
     })
   })
 
+  describe('isSuperAdmin', () => {
+    it.each([
+      [{ ...fakeAdminUser, id: 1, is_super_admin: true }, true],
+      [{ ...fakeAdminUser, id: 1 }, false],
+      [{ ...fakeAdminUser, id: 1, is_super_admin: false }, false],
+      [{ ...fakeAdminUser, is_super_admin: true }, false],
+      [{ ...fakeUser, is_super_admin: true }, false],
+    ] as const)('validates the signed-in user %o', async (user, expected) => {
+      mockLogin.mockResolvedValue({ ...fakeAuthResponse, user })
+      const store = useAuthStore()
+      expect(store.isSuperAdmin).toBe(false)
+      await store.login({ email: user.email, password: '123456' })
+      expect(store.isSuperAdmin).toBe(expected)
+    })
+
+    it('revokes access when the refreshed profile no longer has the flag', async () => {
+      const user = { ...fakeAdminUser, id: 1 }
+      mockLogin.mockResolvedValue({ ...fakeAuthResponse, user: { ...user, is_super_admin: true } })
+      const store = useAuthStore()
+      await store.login({ email: user.email, password: '123456' })
+      mockGetCurrentUser.mockResolvedValueOnce({ data: user })
+      await store.refreshUser()
+      expect(store.isAdmin).toBe(true)
+      expect(store.isSuperAdmin).toBe(false)
+    })
+  })
+
   // --- isAdmin ---
 
   describe('isAdmin', () => {

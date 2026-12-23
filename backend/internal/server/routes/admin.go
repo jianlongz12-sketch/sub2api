@@ -2,6 +2,9 @@
 package routes
 
 import (
+	"strconv"
+	"strings"
+
 	"github.com/Wei-Shaw/sub2api/internal/handler"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
@@ -30,8 +33,6 @@ func RegisterAdminRoutes(
 	// 审计中间件挂在认证之后：所有管理面变更类操作 + 敏感读取入审计日志
 	admin.Use(gin.HandlerFunc(auditLog))
 	admin.Use(middleware.AdminComplianceGuard(settingService))
-	// 受限密钥的账户操作走独立资源校验，普通管理员保持原处理器。
-	admin.Use(h.Admin.Account.ScopedAdminKeyAccounts)
 	{
 		// 部署与运营合规确认
 		registerAdminComplianceRoutes(admin, h)
@@ -45,26 +46,18 @@ func RegisterAdminRoutes(
 		// 分组管理
 		registerGroupRoutes(admin, h)
 
-		// 账号管理
-		registerAccountRoutes(admin, h, stepUpAuth)
+		// 账号、供应商授权及定时测试统一要求本人登录，管理密钥不能代管。
+		accountManagement := admin.Group("", middleware.SuperAdminOnly())
+		registerAccountRoutes(accountManagement, h, stepUpAuth)
+		registerOpenAIOAuthRoutes(accountManagement, h)
+		registerGeminiOAuthRoutes(accountManagement, h)
+		registerAntigravityOAuthRoutes(accountManagement, h)
+		registerGrokOAuthRoutes(accountManagement, h)
+		registerCNProviderRoutes(accountManagement, h)
+		registerScheduledTestRoutes(accountManagement, h)
 
 		// 公告管理
 		registerAnnouncementRoutes(admin, h)
-
-		// OpenAI OAuth
-		registerOpenAIOAuthRoutes(admin, h)
-
-		// Gemini OAuth
-		registerGeminiOAuthRoutes(admin, h)
-
-		// Antigravity OAuth
-		registerAntigravityOAuthRoutes(admin, h)
-
-		// Grok OAuth
-		registerGrokOAuthRoutes(admin, h)
-
-		// 国产供应商（kimi/zhipu/deepseek）额度与余额
-		registerCNProviderRoutes(admin, h)
 
 		// 代理管理
 		registerProxyRoutes(admin, h, stepUpAuth)
@@ -110,9 +103,6 @@ func RegisterAdminRoutes(
 
 		// API Key 管理
 		registerAdminAPIKeyRoutes(admin, h)
-
-		// 定时测试计划
-		registerScheduledTestRoutes(admin, h)
 
 		// 渠道管理
 		registerChannelRoutes(admin, h)
@@ -178,7 +168,7 @@ func registerContentModerationRoutes(admin *gin.RouterGroup, h *handler.Handlers
 		risk.POST("/api-keys/test", h.Admin.ContentModeration.TestAPIKeys)
 		risk.GET("/status", h.Admin.ContentModeration.GetStatus)
 		risk.GET("/logs", h.Admin.ContentModeration.ListLogs)
-		risk.POST("/users/:user_id/unban", h.Admin.ContentModeration.UnbanUser)
+		risk.POST("/users/:user_id/unban", hideSuperAdmin("user_id"), h.Admin.ContentModeration.UnbanUser)
 		risk.DELETE("/hashes", h.Admin.ContentModeration.DeleteFlaggedHash)
 		risk.DELETE("/hashes/all", h.Admin.ContentModeration.ClearFlaggedHashes)
 	}
@@ -300,8 +290,21 @@ func registerDashboardRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 	}
 }
 
+// 管理端对保留用户的读取和写入均返回与不存在的用户相同的错误。
+func hideSuperAdmin(param string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		id, err := strconv.ParseInt(strings.TrimSpace(c.Param(param)), 10, 64)
+		if err == nil && id == service.SuperAdminUserID {
+			c.Abort()
+			response.ErrorFrom(c, service.ErrUserNotFound)
+			return
+		}
+		c.Next()
+	}
+}
+
 func registerUserManagementRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
-	users := admin.Group("/users")
+	users := admin.Group("/users", hideSuperAdmin("id"))
 	{
 		users.GET("", h.Admin.User.List)
 		users.GET("/:id", h.Admin.User.GetByID)
@@ -311,6 +314,7 @@ func registerUserManagementRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 		users.DELETE("/:id", h.Admin.User.Delete)
 		users.POST("/:id/balance", h.Admin.User.UpdateBalance)
 		users.GET("/:id/api-keys", h.Admin.User.GetUserAPIKeys)
+		users.GET("/:id/subscriptions", h.Admin.Subscription.ListByUser)
 		users.GET("/:id/usage", h.Admin.User.GetUserUsage)
 		users.GET("/:id/balance-history", h.Admin.User.GetBalanceHistory)
 		users.POST("/:id/replace-group", h.Admin.User.ReplaceGroup)
@@ -706,9 +710,6 @@ func registerSubscriptionRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 
 	// 分组下的订阅列表
 	admin.GET("/groups/:id/subscriptions", h.Admin.Subscription.ListByGroup)
-
-	// 用户下的订阅列表
-	admin.GET("/users/:id/subscriptions", h.Admin.Subscription.ListByUser)
 }
 
 func registerUsageRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
@@ -836,7 +837,7 @@ func registerAffiliateRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 		affiliates.GET("/rebates", h.Admin.Affiliate.ListRebateRecords)
 		affiliates.GET("/transfers", h.Admin.Affiliate.ListTransferRecords)
 
-		users := affiliates.Group("/users")
+		users := affiliates.Group("/users", hideSuperAdmin("user_id"))
 		{
 			users.GET("", h.Admin.Affiliate.ListUsers)
 			users.GET("/lookup", h.Admin.Affiliate.LookupUsers)

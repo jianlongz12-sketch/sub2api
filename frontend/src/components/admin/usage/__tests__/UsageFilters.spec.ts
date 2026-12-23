@@ -3,6 +3,9 @@ import { mount, flushPromises } from '@vue/test-utils'
 
 import UsageFilters from '../UsageFilters.vue'
 
+const auth = { isSuperAdmin: true }
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => auth }))
+
 // --- i18n messages (only what UsageFilters needs) ---
 const messages: Record<string, string> = {
   'admin.usage.userDeletedBadge': 'deleted',
@@ -118,6 +121,13 @@ function deferred<T>() {
 
   return { promise, resolve, reject }
 }
+
+it.each([false, true])('limits account search to super admins (isSuperAdmin: %s)', (isSuperAdmin) => {
+  auth.isSuperAdmin = isSuperAdmin
+  const wrapper = mountFilters()
+  expect(wrapper.find('input[placeholder="Search account..."]').exists()).toBe(isSuperAdmin)
+  wrapper.unmount()
+})
 
 describe('UsageFilters — user search dropdown', () => {
   beforeEach(() => {

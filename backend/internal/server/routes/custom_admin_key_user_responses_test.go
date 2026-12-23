@@ -121,6 +121,12 @@ func TestScopedAdminUserResponsesRequireIndependentPermissions(t *testing.T) {
 				})
 			}
 			if tc.name == "仅用户资料" {
+				req := httptest.NewRequest("GET", "/api/v1/admin/users/1", nil)
+				req.Header.Set("x-api-key", key)
+				w := httptest.NewRecorder()
+				r.ServeHTTP(w, req)
+				require.Equal(t, 404, w.Code)
+				require.Contains(t, w.Body.String(), "USER_NOT_FOUND")
 				for _, path := range []string{"/users/7/subscriptions", "/users/7/api-keys"} {
 					req := httptest.NewRequest("GET", "/api/v1/admin"+path, nil)
 					req.Header.Set("x-api-key", key)

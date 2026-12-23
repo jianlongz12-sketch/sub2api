@@ -121,7 +121,9 @@ vi.mock("@/api", () => ({
   },
 }));
 
+const auth = { isSuperAdmin: true };
 vi.mock("@/stores", () => ({
+  useAuthStore: () => auth,
   useAppStore: () => ({
     showError,
     showSuccess,
@@ -635,6 +637,7 @@ describe("admin SettingsView email domain quota copy", () => {
 
 describe("admin SettingsView payment visible method controls", () => {
   beforeEach(() => {
+    auth.isSuperAdmin = true;
     getSettings.mockReset();
     updateSettings.mockReset();
     getWebSearchEmulationConfig.mockReset();
@@ -1514,6 +1517,19 @@ describe("admin SettingsView payment visible method controls", () => {
     expect(summary.text()).toContain("过滤");
     expect(summary.text()).not.toContain("其他模型");
     expect(summary.text()).not.toContain("透传");
+  });
+
+  it("skips account settings and their requests for regular administrators", async () => {
+    auth.isSuperAdmin = false;
+    const wrapper = mountView();
+    await flushPromises();
+    await openGatewayTab(wrapper);
+    expect(wrapper.find('[data-testid="upstream-billing-probe-settings"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="ollama-cloud-usage-global-settings"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="opencode-go-usage-global-settings"]').exists()).toBe(false);
+    expect(getUpstreamBillingProbeSettings).not.toHaveBeenCalled();
+    expect(getOllamaCloudUsageSettings).not.toHaveBeenCalled();
+    wrapper.unmount();
   });
 
   it("loads and saves upstream billing probe settings from the gateway tab", async () => {

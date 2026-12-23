@@ -19,6 +19,7 @@ vi.mock('@/api/admin', () => ({
 vi.mock('@/api/admin/channels', () => ({
   default: { getModelDefaultPricing: vi.fn().mockResolvedValue({ found: false }) }
 }))
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ isSuperAdmin: true }) }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showSuccess: vi.fn(), showError }) }))
 vi.mock('vue-i18n', async () => ({
   ...await vi.importActual<typeof import('vue-i18n')>('vue-i18n'),

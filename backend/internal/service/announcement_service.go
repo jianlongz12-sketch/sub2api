@@ -346,7 +346,8 @@ func (s *AnnouncementService) ListUserReadStatus(
 	}
 
 	filters := UserListFilters{
-		Search: strings.TrimSpace(search),
+		Search:            strings.TrimSpace(search),
+		ExcludeSuperAdmin: true,
 	}
 
 	users, page, err := s.userRepo.ListWithFilters(ctx, params, filters)

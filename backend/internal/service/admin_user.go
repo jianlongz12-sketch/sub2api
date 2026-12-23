@@ -20,6 +20,7 @@ import (
 
 // User management implementations
 func (s *adminServiceImpl) ListUsers(ctx context.Context, page, pageSize int, filters UserListFilters, sortBy, sortOrder string) ([]User, int64, error) {
+	filters.ExcludeSuperAdmin = true
 	params := pagination.PaginationParams{Page: page, PageSize: pageSize, SortBy: sortBy, SortOrder: sortOrder}
 	users, result, err := s.userRepo.ListWithFilters(ctx, params, filters)
 	if err != nil {
@@ -79,6 +80,9 @@ func (s *adminServiceImpl) loadUserGroupRatesOneByOne(ctx context.Context, users
 }
 
 func (s *adminServiceImpl) GetUser(ctx context.Context, id int64) (*User, error) {
+	if id == SuperAdminUserID {
+		return nil, ErrUserNotFound
+	}
 	user, err := s.userRepo.GetByID(ctx, id)
 	if err != nil {
 		return nil, err
@@ -102,6 +106,9 @@ func (s *adminServiceImpl) GetUser(ctx context.Context, id int64) (*User, error)
 }
 
 func (s *adminServiceImpl) GetUserIncludeDeleted(ctx context.Context, id int64) (*User, error) {
+	if id == SuperAdminUserID {
+		return nil, ErrUserNotFound
+	}
 	return s.userRepo.GetByIDIncludeDeleted(ctx, id)
 }
 
@@ -210,6 +217,9 @@ func (s *adminServiceImpl) assignDefaultSubscriptions(ctx context.Context, userI
 }
 
 func (s *adminServiceImpl) UpdateUser(ctx context.Context, id int64, input *UpdateUserInput) (*User, error) {
+	if id == SuperAdminUserID {
+		return nil, ErrUserNotFound
+	}
 	// 校验用户专属分组倍率：必须 > 0（nil 合法，表示清除专属倍率）
 	if input.GroupRates != nil {
 		for groupID, rate := range input.GroupRates {
@@ -372,6 +382,9 @@ func sameInt64Set(a, b []int64) bool {
 }
 
 func (s *adminServiceImpl) DeleteUser(ctx context.Context, id int64) error {
+	if id == SuperAdminUserID {
+		return ErrUserNotFound
+	}
 	// Protect admin users: cannot delete admin accounts
 	user, err := s.userRepo.GetByID(ctx, id)
 	if err != nil {
@@ -462,13 +475,25 @@ func (s *adminServiceImpl) deleteUserWithAPIKeys(ctx context.Context, userID int
 	return nil
 }
 
-func (s *adminServiceImpl) BatchUpdateConcurrency(ctx context.Context, userIDs []int64, value int, mode string) (int, error) {
+// 批量变更统一跳过保留账号，显式传入 ID 与选择全部的结果一致。
+func manageableUserIDs(userIDs []int64) []int64 {
 	cleaned := make([]int64, 0, len(userIDs))
-	for _, uid := range userIDs {
-		if uid > 0 {
-			cleaned = append(cleaned, uid)
+	seen := make(map[int64]struct{}, len(userIDs))
+	for _, userID := range userIDs {
+		if userID <= 0 || userID == SuperAdminUserID {
+			continue
 		}
+		if _, ok := seen[userID]; ok {
+			continue
+		}
+		seen[userID] = struct{}{}
+		cleaned = append(cleaned, userID)
 	}
+	return cleaned
+}
+
+func (s *adminServiceImpl) BatchUpdateConcurrency(ctx context.Context, userIDs []int64, value int, mode string) (int, error) {
+	cleaned := manageableUserIDs(userIDs)
 	if len(cleaned) == 0 {
 		return 0, nil
 	}
@@ -500,18 +525,7 @@ func (s *adminServiceImpl) BatchUpdateLimits(ctx context.Context, userIDs []int6
 		return 0, fmt.Errorf("at least one of concurrency or rpm_limit is required")
 	}
 
-	cleaned := make([]int64, 0, len(userIDs))
-	seen := make(map[int64]struct{}, len(userIDs))
-	for _, userID := range userIDs {
-		if userID <= 0 {
-			continue
-		}
-		if _, ok := seen[userID]; ok {
-			continue
-		}
-		seen[userID] = struct{}{}
-		cleaned = append(cleaned, userID)
-	}
+	cleaned := manageableUserIDs(userIDs)
 	if len(cleaned) == 0 {
 		return 0, nil
 	}
@@ -529,6 +543,9 @@ func (s *adminServiceImpl) BatchUpdateLimits(ctx context.Context, userIDs []int6
 }
 
 func (s *adminServiceImpl) UpdateUserBalance(ctx context.Context, userID int64, balance float64, operation string, notes string) (*User, error) {
+	if userID == SuperAdminUserID {
+		return nil, ErrUserNotFound
+	}
 	// 余额调整必须走原子接口：先读后整行写回会把并发的计费扣款覆盖掉。
 	var (
 		change BalanceChange
@@ -924,6 +941,9 @@ func redeemCodeHistoryTime(code RedeemCode) time.Time {
 }
 
 func (s *adminServiceImpl) BindUserAuthIdentity(ctx context.Context, userID int64, input AdminBindAuthIdentityInput) (*AdminBoundAuthIdentity, error) {
+	if userID == SuperAdminUserID {
+		return nil, ErrUserNotFound
+	}
 	if userID <= 0 {
 		return nil, infraerrors.BadRequest("INVALID_INPUT", "user_id must be greater than 0")
 	}

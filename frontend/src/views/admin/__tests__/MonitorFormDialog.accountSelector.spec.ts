@@ -6,12 +6,14 @@ import type { ChannelMonitor } from '@/api/admin/channelMonitor'
 import MonitorFormDialog from '@/components/admin/monitor/MonitorFormDialog.vue'
 
 const {
+  authState,
   listTemplates,
   accountsList,
   accountsGetById,
   monitorCreate,
   monitorUpdate,
 } = vi.hoisted(() => ({
+  authState: { isSuperAdmin: true },
   listTemplates: vi.fn(),
   accountsList: vi.fn(),
   accountsGetById: vi.fn(),
@@ -54,6 +56,7 @@ vi.mock('@/api/groups', () => ({
   userGroupsAPI: { getUserGroupRates: vi.fn() },
 }))
 
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => authState }))
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
     cachedPublicSettings: null,
@@ -163,11 +166,27 @@ afterEach(() => {
 
 describe('MonitorFormDialog linked account selector', () => {
   beforeEach(() => {
+    authState.isSuperAdmin = true
     listTemplates.mockReset().mockResolvedValue({ items: [] })
     accountsList.mockReset().mockResolvedValue({ items: [] })
     accountsGetById.mockReset()
     monitorCreate.mockReset().mockResolvedValue({})
     monitorUpdate.mockReset().mockResolvedValue({})
+  })
+
+  it('keeps existing quota assignments hidden and untouched for regular admins', async () => {
+    authState.isSuperAdmin = false
+    const wrapper = mountDialog(makeMonitor({ check_mode: 'quota', account_id: 999, primary_model: 'quota' }))
+    await flushPromises()
+    expect(accountsList).not.toHaveBeenCalled()
+    expect(accountsGetById).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="monitor-linked-account"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="monitor-check-mode-probe"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid="monitor-provider-anthropic"]').attributes('disabled')).toBeDefined()
+    await wrapper.get('#channel-monitor-form').trigger('submit')
+    await flushPromises()
+    expect(monitorUpdate).toHaveBeenCalledOnce()
+    expect(monitorUpdate.mock.calls[0][1]).not.toHaveProperty('account_id')
   })
 
   it('loads the first page of provider accounts when quota mode is enabled', async () => {

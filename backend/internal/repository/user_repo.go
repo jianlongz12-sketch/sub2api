@@ -466,6 +466,10 @@ func normalizeEmailAuthIdentitySubject(email string) string {
 }
 
 func (r *userRepository) Delete(ctx context.Context, id int64) error {
+	// 拒绝删除必须早于清理身份关联记录，即使调用方复用了外部事务。
+	if id == service.SuperAdminUserID {
+		return service.ErrUserNotFound
+	}
 	// 复用 context 中已存在的事务（如 AdminService.DeleteUser 把删 Key 与删 User 包在同一事务中），
 	// 由调用方负责提交/回滚，保证两者的原子性。
 	if existingTx := dbent.TxFromContext(ctx); existingTx != nil {
@@ -544,6 +548,9 @@ func (r *userRepository) ListWithFilters(ctx context.Context, params pagination.
 	}
 
 	q := r.client.User.Query()
+	if filters.ExcludeSuperAdmin {
+		q = q.Where(dbuser.IDNEQ(service.SuperAdminUserID))
+	}
 
 	if filters.Status != "" {
 		q = q.Where(dbuser.StatusEQ(filters.Status))

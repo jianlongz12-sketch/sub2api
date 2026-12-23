@@ -84,3 +84,24 @@ func TestCreateRegularUserSkipsStepUp(t *testing.T) {
 	})
 	require.Equal(t, http.StatusOK, rec.Code)
 }
+
+func TestSuperAdminRoleRejectedByUserHandlers(t *testing.T) {
+	router, _ := setupRoleStepUpRouter(t)
+	rec := doJSON(t, router, http.MethodPost, "/api/v1/admin/users", map[string]any{
+		"email": "new-admin@example.com", "password": "pass123", "role": "super_admin",
+	})
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+	rec = doJSON(t, router, http.MethodPut, "/api/v1/admin/users/2", map[string]any{"role": "super_admin"})
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+}
+
+func TestSuperAdminExcludedFromBatchAttributeLookup(t *testing.T) {
+	router := gin.New()
+	router.POST("/admin/user-attributes/batch", NewUserAttributeHandler(nil).GetBatchUserAttributes)
+	rec := doJSON(t, router, http.MethodPost, "/admin/user-attributes/batch", map[string]any{
+		"user_ids": []int64{service.SuperAdminUserID, service.SuperAdminUserID},
+	})
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Empty(t, rec.Header().Get("X-Snapshot-Cache"))
+	require.Contains(t, rec.Body.String(), `"attributes":{}`)
+}

@@ -63,6 +63,9 @@ func (s *adminServiceImpl) FindActiveUsersByBlacklistedEmails(ctx context.Contex
 	}
 	matched := make([]User, 0, len(candidates))
 	for _, candidate := range candidates {
+		if candidate.ID == SuperAdminUserID {
+			continue
+		}
 		if _, hit := identities[NormalizeEmailForAliasDedup(candidate.Email)]; hit {
 			matched = append(matched, candidate)
 		}
@@ -72,18 +75,7 @@ func (s *adminServiceImpl) FindActiveUsersByBlacklistedEmails(ctx context.Contex
 
 // BatchDisableUsers 批量禁用普通用户（管理员与已禁用用户跳过），返回实际禁用的人数。
 func (s *adminServiceImpl) BatchDisableUsers(ctx context.Context, userIDs []int64) (int, error) {
-	cleaned := make([]int64, 0, len(userIDs))
-	seen := make(map[int64]struct{}, len(userIDs))
-	for _, userID := range userIDs {
-		if userID <= 0 {
-			continue
-		}
-		if _, dup := seen[userID]; dup {
-			continue
-		}
-		seen[userID] = struct{}{}
-		cleaned = append(cleaned, userID)
-	}
+	cleaned := manageableUserIDs(userIDs)
 	if len(cleaned) == 0 {
 		return 0, nil
 	}

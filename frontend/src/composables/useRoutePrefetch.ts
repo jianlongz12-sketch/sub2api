@@ -67,7 +67,7 @@ const cancelScheduledCallback = (handle: IdleCallbackHandle): void => {
  *
  * @param router - Vue Router 实例，用于获取路由组件
  */
-export function useRoutePrefetch(router?: Router) {
+export function useRoutePrefetch(router?: Router, isSuperAdmin?: () => boolean) {
   // 当前挂起的预加载任务句柄
   const pendingPrefetchHandle = ref<IdleCallbackHandle | null>(null)
 
@@ -82,6 +82,7 @@ export function useRoutePrefetch(router?: Router) {
 
     const routes = router.getRoutes()
     const route = routes.find((r) => r.path === path)
+    if (route?.meta?.requiresSuperAdmin && !isSuperAdmin?.()) return null
 
     if (route && route.components?.default) {
       const component = route.components.default

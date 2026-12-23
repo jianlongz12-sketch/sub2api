@@ -209,6 +209,25 @@ describe('admin UsersView', () => {
     vi.useRealTimers()
   })
 
+  it('excludes the protected owner from rows, actions and bulk selection', async () => {
+    listUsers.mockResolvedValue({
+      items: [createAdminUser({ id: 1, role: 'admin', email: 'owner@example.com' }), createAdminUser()],
+      total: 2, page: 1, page_size: 20, pages: 1
+    })
+    const wrapper = mountBulkDeleteView()
+    await flushPromises()
+    expect(wrapper.get('[data-test="row-order"]').text()).toBe('scoped@example.com')
+    expect(wrapper.find('[data-test="actions-1"]').exists()).toBe(false)
+    wrapper.getComponent(DataTableStub).vm.$emit('update:selectedKeys', [1, 42])
+    await flushPromises()
+    expect(wrapper.get('[data-test="selected-keys"]').text()).toBe('42')
+    await wrapper.get('[data-test="bulk-delete-users"]').trigger('click')
+    await wrapper.get('[data-test="confirm-delete"]').trigger('click')
+    await flushPromises()
+    expect(deleteUser.mock.calls).toEqual([[42]])
+    wrapper.unmount()
+  })
+
   it('cancels bulk deletion without deleting or clearing selected users', async () => {
     const wrapper = mountBulkDeleteView()
     await flushPromises()
@@ -422,7 +441,7 @@ describe('admin UsersView', () => {
 
     listUsers.mockResolvedValue({
       items: [
-        createAdminUser({ id: 1, email: 'last-used-first@example.com' }),
+        createAdminUser({ id: 3, email: 'last-used-first@example.com' }),
         createAdminUser({ id: 2, email: 'usage-first@example.com' })
       ],
       total: 2,
@@ -432,7 +451,7 @@ describe('admin UsersView', () => {
     })
     getBatchUsersUsage.mockResolvedValue({
       stats: {
-        1: { user_id: 1, today_actual_cost: 1, total_actual_cost: 1, by_platform: [] },
+        3: { user_id: 3, today_actual_cost: 1, total_actual_cost: 1, by_platform: [] },
         2: { user_id: 2, today_actual_cost: 9, total_actual_cost: 9, by_platform: [] }
       }
     })

@@ -86,6 +86,17 @@ describe('useRoutePrefetch', () => {
   })
 
   describe('_getPrefetchConfig', () => {
+    it('checks account access before prefetching restricted components', () => {
+      const account = mockRouter.getRoutes().find((route) => route.path === '/admin/accounts')!
+      account.meta = { requiresSuperAdmin: true }
+      const route = createMockRoute('/admin/dashboard')
+      let allowed = false
+      const { _getPrefetchConfig } = useRoutePrefetch(mockRouter, () => allowed)
+      expect(_getPrefetchConfig(route)).toHaveLength(1)
+      allowed = true
+      expect(_getPrefetchConfig(route)).toHaveLength(2)
+    })
+
     it('管理员 dashboard 应该返回正确的预加载配置', () => {
       const { _getPrefetchConfig } = useRoutePrefetch(mockRouter)
       const route = createMockRoute('/admin/dashboard')

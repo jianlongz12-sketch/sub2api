@@ -3,7 +3,7 @@ import { enableAutoUnmount, mount, RouterLinkStub } from '@vue/test-utils'
 import { nextTick, reactive } from 'vue'
 import AppSidebar from '../AppSidebar.vue'
 
-const auth = reactive({ isAdmin: true, isSimpleMode: true })
+const auth = reactive({ isAdmin: true, isSimpleMode: true, isSuperAdmin: false })
 const app = reactive({
   sidebarScrollTop: 0,
   publicSettingsLoaded: true,
@@ -40,6 +40,7 @@ function renderLinks() {
 describe('channel navigation', () => {
   beforeEach(() => {
     auth.isAdmin = true
+    auth.isSuperAdmin = false
     auth.isSimpleMode = true
     app.cachedPublicSettings = { available_channels_enabled: true, channel_monitor_enabled: true }
     vi.stubGlobal('matchMedia', () => ({ matches: false }))
@@ -69,6 +70,19 @@ describe('channel navigation', () => {
     expect(links()).not.toContain('/available-channels')
     expect(links()).toContain('/monitor')
     expect(links().includes('/admin/channels/monitor')).toBe(isAdmin)
+  })
+
+  it.each([true, false])('only shows accounts to super admins (simple mode: %s)', async (simpleMode) => {
+    auth.isSimpleMode = simpleMode
+    const links = renderLinks()
+    expect(links()).not.toContain('/admin/accounts')
+    expect(links()).toContain('/admin/dashboard')
+    auth.isSuperAdmin = true
+    await nextTick()
+    expect(links()).toContain('/admin/accounts')
+    auth.isSuperAdmin = false
+    await nextTick()
+    expect(links()).not.toContain('/admin/accounts')
   })
 
   it('keeps one copy of each link in the full admin sidebar', () => {

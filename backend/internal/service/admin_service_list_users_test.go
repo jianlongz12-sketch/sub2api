@@ -17,12 +17,14 @@ type userRepoStubForListUsers struct {
 	users                 []User
 	err                   error
 	listWithFiltersParams pagination.PaginationParams
+	listFilters           UserListFilters
 	lastUsedByUserID      map[int64]*time.Time
 	lastUsedErr           error
 }
 
-func (s *userRepoStubForListUsers) ListWithFilters(_ context.Context, params pagination.PaginationParams, _ UserListFilters) ([]User, *pagination.PaginationResult, error) {
+func (s *userRepoStubForListUsers) ListWithFilters(_ context.Context, params pagination.PaginationParams, filters UserListFilters) ([]User, *pagination.PaginationResult, error) {
 	s.listWithFiltersParams = params
+	s.listFilters = filters
 	if s.err != nil {
 		return nil, nil, s.err
 	}
@@ -152,12 +154,13 @@ func TestAdminService_ListUsers_BatchRateFallbackToSingle(t *testing.T) {
 
 func TestAdminService_ListUsers_PassesSortParams(t *testing.T) {
 	userRepo := &userRepoStubForListUsers{
-		users: []User{{ID: 1, Email: "a@example.com"}},
+		users: []User{{ID: 2, Email: "a@example.com"}},
 	}
 	svc := &adminServiceImpl{userRepo: userRepo}
 
 	_, _, err := svc.ListUsers(context.Background(), 2, 50, UserListFilters{}, "email", "ASC")
 	require.NoError(t, err)
+	require.True(t, userRepo.listFilters.ExcludeSuperAdmin)
 	require.Equal(t, pagination.PaginationParams{
 		Page:      2,
 		PageSize:  50,
